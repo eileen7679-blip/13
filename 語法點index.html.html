@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>語法點簡報製作提示詞生成器</title>
+<meta name="description" content="輸入語法點、句型公式與學習者程度，產生可貼到 AI 簡報工具的華語語法教學簡報提示詞。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Noto+Sans+TC:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3f6f5; --surface:#ffffff; --ink:#1d2a44; --muted:#55627a;
+  --line:#c9d3d1; --seal:#b3342a; --seal-ink:#ffffff; --jade:#2f6f63; --focus:#1d5fd1; --ok:#2f6f63;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141b24; --surface:#1b2431; --ink:#e7ecf3; --muted:#9aa8bb;
+    --line:#2f3b4d; --seal:#e0685c; --seal-ink:#1a1010; --jade:#6fc2b1; --focus:#7fb0ff; --ok:#6fc2b1;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141b24; --surface:#1b2431; --ink:#e7ecf3; --muted:#9aa8bb;
+  --line:#2f3b4d; --seal:#e0685c; --seal-ink:#1a1010; --jade:#6fc2b1; --focus:#7fb0ff; --ok:#6fc2b1;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.7;font-size:16px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+.wrap{max-width:74rem;margin:0 auto;padding:0 1.5rem}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:1rem 0;gap:1rem}
+.bar a,.theme{font:inherit;font-size:.875rem;color:var(--muted);background:none;border:1px solid var(--line);
+  border-radius:999px;padding:.3rem .9rem;cursor:pointer;text-decoration:none}
+.bar a:hover,.theme:hover{color:var(--ink)}
+.bar a[hidden]{display:none}
+h1{font-family:"Noto Serif TC",serif;font-size:clamp(1.75rem,4vw,2.5rem);margin:.5rem 0 .25rem;
+  border-left:6px solid var(--seal);padding-left:1rem;line-height:1.3}
+.sub{color:var(--muted);margin:0 0 2rem;padding-left:1.4rem;max-width:42rem}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:2.5rem;align-items:start;padding-bottom:3rem}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:1.25rem 0 .5rem}
+legend{font-family:"Noto Serif TC",serif;font-weight:700;font-size:1.0625rem;padding:0 .75rem 0 0;color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.field{margin-bottom:1rem}
+label.l{display:block;font-weight:500;font-size:.9375rem;margin-bottom:.25rem}
+.hint{font-size:.8125rem;color:var(--muted);margin:.25rem 0 0}
+input[type=text],input[type=number],select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--surface);
+  border:1px solid var(--line);border-radius:6px;padding:.55rem .7rem;min-height:44px}
+textarea{resize:vertical;min-height:7rem}
+textarea.short{min-height:4.5rem}
+.checks{display:flex;flex-wrap:wrap;gap:.5rem}
+.checks label{display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--line);background:var(--surface);
+  border-radius:999px;padding:.35rem .85rem;cursor:pointer;font-size:.9375rem;min-height:40px}
+.checks input{accent-color:var(--seal);width:1rem;height:1rem}
+.checks label:has(input:checked){border-color:var(--jade);box-shadow:inset 0 0 0 1px var(--jade)}
+
+.out{position:sticky;top:1rem}
+.out-head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap;margin-bottom:.5rem}
+.out-head h2{font-family:"Noto Serif TC",serif;font-size:1.25rem;margin:0}
+.meta{font-size:.875rem;color:var(--muted)}
+#result{min-height:26rem;max-height:62vh;font-size:.9375rem;line-height:1.65;white-space:pre-wrap}
+.actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.75rem}
+button.btn{font:inherit;font-weight:500;border-radius:6px;padding:.55rem 1.2rem;cursor:pointer;min-height:44px;
+  border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+button.btn.primary{background:var(--seal);border-color:var(--seal);color:var(--seal-ink)}
+button.btn:hover{filter:brightness(1.07)}
+.msg{min-height:1.5rem;font-size:.9375rem;margin:.5rem 0 0;color:var(--ok)}
+.msg.err{color:var(--seal)}
+.steps{margin:1.5rem 0 0;padding:1rem 1.25rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:.9375rem}
+.steps ol{margin:.25rem 0 0;padding-left:1.25rem}
+
+@media (max-width:56rem){
+  .layout{grid-template-columns:1fr}
+  .out{position:static}
+  #result{max-height:none}
+}
+@media (max-width:34rem){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <a id="homeLink" href="#" hidden>回到備課系統首頁</a>
+    <button class="theme" id="themeBtn" type="button" aria-label="切換淺色或深色模式">切換深色模式</button>
+  </div>
+
+  <h1>語法點簡報製作提示詞生成器</h1>
+  <p class="sub">填入語法點、句型公式與教學方式，右側會即時產生提示詞。複製後貼到 AI 簡報工具，就能得到一份可上課的語法簡報。</p>
+
+  <div class="layout">
+    <form id="form" onsubmit="return false" aria-label="簡報需求">
+      <fieldset>
+        <legend>語法內容</legend>
+        <div class="field">
+          <label class="l" for="topic">課文或主題</label>
+          <input type="text" id="topic" placeholder="例如：整理房間">
+        </div>
+        <div class="field">
+          <label class="l" for="points">語法點</label>
+          <textarea id="points" placeholder="一行一個語法點，句型公式用「｜」接在後面。&#10;例如：&#10;把字句｜S + 把 + O + V + 其他成分&#10;比較句｜A 比 B + 形容詞"></textarea>
+          <p class="hint">公式可以不填，AI 會自行補上。</p>
+        </div>
+        <div class="field">
+          <label class="l" for="given">你想用的例句（選填）</label>
+          <textarea id="given" class="short" placeholder="一行一句。填了之後，簡報會優先使用這些例句。"></textarea>
+        </div>
+        <div class="field">
+          <label class="l" for="errors">學習者常犯的錯誤（選填）</label>
+          <textarea id="errors" class="short" placeholder="一行一個錯誤句，例如：×我把書看。"></textarea>
+        </div>
+        <button type="button" class="btn" id="sampleBtn">填入範例</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>學習者</legend>
+        <div class="row">
+          <div class="field">
+            <label class="l" for="level">華語程度</label>
+            <select id="level">
+              <option value="入門級（A1）">入門級（A1）</option>
+              <option value="基礎級（A2）" selected>基礎級（A2）</option>
+              <option value="進階級（B1）">進階級（B1）</option>
+              <option value="高階級（B2）">高階級（B2）</option>
+              <option value="流利級（C1）">流利級（C1）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="l" for="audience">對象</label>
+            <select id="audience">
+              <option>成人</option>
+              <option selected>大學生</option>
+              <option>青少年</option>
+              <option>兒童</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label class="l" for="medium">媒介語</label>
+            <select id="medium">
+              <option value="只用中文，不附其他語言">只用中文</option>
+              <option value="中文加英文翻譯" selected>中文加英文</option>
+              <option value="中文加日文翻譯">中文加日文</option>
+              <option value="中文加越南文翻譯">中文加越南文</option>
+              <option value="中文加印尼文翻譯">中文加印尼文</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="l" for="phon">注音標示</label>
+            <select id="phon">
+              <option value="漢語拼音（含聲調符號）">漢語拼音</option>
+              <option value="注音符號">注音符號</option>
+              <option value="不標注音或拼音" selected>不標示</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>教學方式</legend>
+        <div class="field">
+          <label class="l" for="method">教學流程</label>
+          <select id="method">
+            <option value="ppp" selected>PPP（呈現、練習、產出）</option>
+            <option value="inductive">歸納式（先看例句，自己找規則）</option>
+            <option value="deductive">演繹式（先講規則，再看例句）</option>
+            <option value="task">任務導向（先做任務，再回頭看句型）</option>
+          </select>
+        </div>
+        <div class="field">
+          <span class="l">每個語法點要放哪些頁面</span>
+          <div class="checks" id="contents" role="group" aria-label="語法點頁面內容"></div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label class="l" for="examples">每個語法點例句數</label>
+            <select id="examples">
+              <option value="2">2 句</option>
+              <option value="3" selected>3 句</option>
+              <option value="4">4 句</option>
+              <option value="5">5 句</option>
+            </select>
+          </div>
+          <div class="field" style="display:flex;align-items:end">
+            <div class="checks"><label><input type="checkbox" id="ctx" checked> 開頭放情境導入頁</label></div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>課堂練習</legend>
+        <div class="checks" id="drills" role="group" aria-label="課堂練習頁"></div>
+        <p class="hint">選中的練習會各做成一頁，放在語法說明之後。</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>簡報設定</legend>
+        <div class="row">
+          <div class="field">
+            <label class="l" for="minutes">語法教學時間（分鐘）</label>
+            <input type="number" id="minutes" min="5" max="120" value="30">
+          </div>
+          <div class="field">
+            <label class="l" for="tool">要貼上的工具</label>
+            <select id="tool">
+              <option value="generic" selected>通用（任何 AI）</option>
+              <option value="gamma">Gamma</option>
+              <option value="canva">Canva</option>
+              <option value="ppt">PowerPoint Copilot</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="l" for="style">視覺風格</label>
+          <select id="style">
+            <option value="簡潔明亮，大字、留白多，適合投影" selected>簡潔明亮，適合投影</option>
+            <option value="活潑親切，多用插圖與色塊">活潑親切，多插圖</option>
+            <option value="專業穩重，適合成人與商務華語">專業穩重</option>
+            <option value="可愛童趣，適合兒童，用明亮色彩與卡通插圖">可愛童趣，適合兒童</option>
+          </select>
+        </div>
+      </fieldset>
+    </form>
+
+    <section class="out" aria-label="產生結果">
+      <div class="out-head">
+        <h2>提示詞</h2>
+        <span class="meta" id="meta" aria-live="polite"></span>
+      </div>
+      <textarea id="result" readonly aria-label="產生的提示詞"></textarea>
+      <div class="actions">
+        <button type="button" class="btn primary" id="copyBtn">複製提示詞</button>
+        <button type="button" class="btn" id="dlBtn">下載 .txt</button>
+      </div>
+      <p class="msg" id="msg" role="status"></p>
+      <div class="steps">
+        <strong>使用方式</strong>
+        <ol>
+          <li>填好左邊的欄位，確認右邊的提示詞。</li>
+          <li>按「複製提示詞」，貼到所選的 AI 簡報工具。</li>
+          <li>檢查生成的簡報，特別留意句型公式是否正確、例句是否符合學習者程度。</li>
+        </ol>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* 若這個工具與首頁放在不同的 repo，請在這裡填首頁網址；留空則不顯示返回連結 */
+const HOME_URL = "";
+
+/* 每個語法點會各產生一頁的內容 */
+const CONTENTS = [
+  ["formula",  "句型結構拆解", true],
+  ["func",     "用法與使用情境", true],
+  ["ex",       "例句", true],
+  ["forms",    "肯定、否定、疑問變化", true],
+  ["err",      "常見偏誤與改錯", true],
+  ["contrast", "相近句型對比", false]
+];
+const SPEC = {
+  formula:  "句型結構拆解：寫出句型公式，並用不同顏色標示句型關鍵詞與各個成分",
+  func:     "用法與使用情境：用簡單的話說明什麼時候用，也要說明什麼時候不能用",
+  forms:    "形式變化：肯定、否定、疑問的說法，各放一個例句",
+  err:      "常見偏誤與改錯：放 1–2 個典型錯誤句（標 ×），再給正確句子（標 ○），並簡短說明原因",
+  contrast: "相近句型對比：與學習者容易混淆的相近句型並排比較，說明差別"
+};
+const DRILLS = [
+  ["sub",   "替換練習", true],
+  ["comp",  "完成句子", true],
+  ["fix",   "改錯", false],
+  ["order", "句子重組", true],
+  ["pic",   "看圖造句", false],
+  ["pair",  "雙人問答", false],
+  ["prod",  "情境產出任務", true]
+];
+const DRILL_TXT = {
+  sub:   "替換練習：給一個句型框架，讓學習者替換其中的詞語，連續說出多個句子。",
+  comp:  "完成句子：5 個句子，每句留出空格或後半句，讓學習者用目標句型完成。",
+  fix:   "改錯：5 個含有常見錯誤的句子，讓學習者找出錯誤並改正。",
+  order: "句子重組：給出打散的詞語，學習者排成使用目標句型的通順句子。",
+  pic:   "看圖造句：每題一個情境圖建議，學習者看圖後用目標句型說一句話。",
+  pair:  "雙人問答：給出一組問題卡與提示句型，讓學習者兩人一組互問互答。",
+  prod:  "情境產出任務：設計一個貼近生活的小任務，要求學習者自然使用目標句型，並寫出任務說明與完成標準。"
+};
+const METHOD_TXT = {
+  ppp: "採用 PPP 流程：呈現（情境導入、例句、規則）→ 練習（有控制的練習）→ 產出（自由運用）。",
+  inductive: "採用歸納式：先呈現情境與例句，引導學習者觀察並自己發現規則，再在後面的頁面揭示規則與公式。例句頁要放在規則說明頁之前，並在講者備註寫出引導問題。",
+  deductive: "採用演繹式：先清楚說明規則與句型公式，再用例句說明，最後進入練習。",
+  task: "採用任務導向：先給一個需要用到目標語法的小任務，讓學習者先嘗試，教師再回頭聚焦句型形式，最後再做一次任務。"
+};
+const SAMPLE = {
+  topic: "整理房間",
+  points: "把字句｜S + 把 + O + V + 其他成分\n比較句｜A 比 B + 形容詞",
+  given: "我把書放在桌子上。\n請你把窗戶打開。\n這間房間比那間大。",
+  errors: "×我把書看。\n×他把我的手機不見了。\n×哥哥比我很高。"
+};
+
+const $ = id => document.getElementById(id);
+function mkChecks(boxId, list){
+  $(boxId).innerHTML = list.map(([k,t,on]) =>
+    `<label><input type="checkbox" data-k="${k}" ${on?"checked":""}> ${t}</label>`).join("");
+}
+mkChecks("contents", CONTENTS);
+mkChecks("drills", DRILLS);
+const chosen = boxId => [...$(boxId).querySelectorAll("input:checked")].map(i => i.dataset.k);
+const lines = id => $(id).value.split("\n").map(s => s.trim()).filter(Boolean);
+
+function parsePoints(){
+  return lines("points").map(l => {
+    const [name, ...rest] = l.split(/[｜|]/);
+    return { name: name.trim(), formula: rest.join("｜").trim() };
+  }).filter(p => p.name);
+}
+
+function toolFormat(tool){
+  switch(tool){
+    case "gamma":
+      return "請以 Markdown 輸出，每一頁用單獨一行的 --- 分隔，每頁第一行為「# 頁面標題」，後面接要放在投影片上的文字。圖片建議寫成「（圖片：…）」。講者備註寫成「（備註：…）」。";
+    case "canva":
+      return "請逐頁輸出：「第 N 頁｜標題」，接著列出投影片文字（每頁不超過 4 行），再列「視覺建議」與「講者備註」。文字要短，方便直接放進 Canva 版面。";
+    case "ppt":
+      return "請逐頁輸出：「投影片 N：標題」，接著列出 3–5 個要點，再寫「講者備註」。圖片需求請寫成可以直接搜尋或生成圖片的描述。";
+    default:
+      return "請逐頁輸出：「第 N 頁｜標題」，每頁依序列出「投影片文字」「圖片建議」「講者備註」。";
+  }
+}
+
+function build(){
+  const pts = parsePoints();
+  if(!pts.length) return {text:"", pages:0, n:0};
+
+  const topic = $("topic").value.trim();
+  const level = $("level").value, aud = $("audience").value;
+  const method = $("method").value;
+  const exN = +$("examples").value;
+  const minutes = +$("minutes").value || 30;
+  const phon = $("phon").value;
+  const ctx = $("ctx").checked;
+  const drills = chosen("drills");
+  const given = lines("given"), errs = lines("errors");
+
+  let items = chosen("contents");
+  const base = ["formula","func","ex","forms","err","contrast"];
+  let order = method === "inductive" ? ["ex","formula","func","forms","err","contrast"] : base;
+  items = order.filter(k => items.includes(k));
+
+  const perPoint = items.length;
+  const pages = 1 + 1 + (ctx ? 1 : 0) + perPoint * pts.length + drills.length + 1;
+
+  const ptList = pts.map((p,i) => `${i+1}. ${p.name}${p.formula ? `（句型：${p.formula}）` : "（句型公式請你自行整理）"}`).join("\n");
+  const pageLines = items.map((k,i) => `${i+1}. ` + (k === "ex" ? `例句：${exN} 句，句子要自然，涵蓋不同情境` : SPEC[k]));
+
+  const parts = [];
+  parts.push(`# 角色
+你是一位經驗豐富的華語教師，也擅長設計教學簡報。請為${aud}華語學習者設計語法點教學簡報。`);
+
+  parts.push(`# 任務
+請依下列語法點製作一份可直接上課的簡報${topic ? `，課文或主題為「${topic}」` : ""}。語法教學預計 ${minutes} 分鐘，全部簡報共 ${pages} 頁。`);
+
+  parts.push(`# 學習者資料
+- 華語程度：${level}
+- 對象：${aud}
+- 媒介語：${$("medium").value}
+- 注音標示：${phon}`);
+
+  parts.push(`# 語法點清單（共 ${pts.length} 個）
+${ptList}
+
+若我已提供句型公式，請沿用，不要自行更改。若未提供，請整理出清楚、簡短的公式。`);
+
+  if(given.length){
+    parts.push(`# 我指定的例句
+${given.map(s => "- " + s).join("\n")}
+請優先使用這些例句，並把它們放到最適合的語法點下。不足的例句再由你補上。`);
+  }
+  if(errs.length){
+    parts.push(`# 學習者常犯的錯誤
+${errs.map(s => "- " + s).join("\n")}
+請把這些錯誤放進「常見偏誤與改錯」頁，並說明錯在哪裡、為什麼會這樣錯。`);
+  }
+
+  parts.push(`# 教學流程
+${METHOD_TXT[method]}`);
+
+  const struct = [];
+  struct.push("封面：課程主題與本課語法重點。");
+  struct.push("學習目標：用「我可以……」句型寫 2–3 條，要說明學會之後能做什麼事。");
+  if(ctx) struct.push("情境導入：用一個生活情境或一張圖建議，自然引出本課語法點，並提出 1–2 個問題讓學習者先思考。");
+  struct.push(`語法點教學頁：每個語法點各 ${perPoint} 頁，依清單順序，每個語法點的頁面如下一節。`);
+  if(drills.length) struct.push(`課堂練習頁：共 ${drills.length} 頁，內容見下方。`);
+  struct.push("總結頁：用一頁整理所有語法點的句型公式，並給一個學習者課後可以做的小任務。");
+  parts.push(`# 簡報結構
+${struct.map((s,i) => `${i+1}. ${s}`).join("\n")}`);
+
+  if(perPoint){
+    parts.push(`# 每個語法點的頁面（依這個順序）
+${pageLines.join("\n")}`);
+  }
+
+  if(drills.length){
+    parts.push(`# 課堂練習頁
+${drills.map(k => "- " + DRILL_TXT[k]).join("\n")}
+練習要由易到難。練習用到的詞彙，不得超過${level}的範圍。`);
+  }
+
+  parts.push(`# 語言與內容要求
+- 使用繁體中文與臺灣華語用字、用詞。
+- 句型公式用簡單符號表示，例如 S（主語）、V（動詞）、O（受詞）、A、B，並在第一次出現時說明符號的意思。
+- 例句與說明用的詞彙，不得超過${level}的範圍；若必須使用較難的詞，請在旁邊加上簡單說明。
+- 例句要貼近${aud}的生活，不同例句要用不同情境，避免每句都一樣。
+- 句子要短，每句只有一個完整意思。
+- 說明語法時，優先講「什麼時候用」和「為什麼這樣說」，少用語法術語；必須用術語時要附一個簡單例子。
+- 每個語法點的講者備註請寫 1–2 句教學提示，例如要問學習者的問題、容易出錯的地方。整場語法教學約 ${minutes} 分鐘，請讓各頁的時間分配合理。`);
+
+  parts.push(`# 設計要求
+- 視覺風格：${$("style").value}。
+- 每頁文字要少，字級大，投影後教室後排也能讀清楚。
+- 句型關鍵詞用同一個醒目顏色，其他成分用另一個顏色，全份簡報顏色對應要一致。
+- 圖片建議要具體，說明畫面中有誰、在做什麼、在哪裡，方便直接搜尋或生成。`);
+
+  parts.push(`# 輸出格式
+${toolFormat($("tool").value)}
+請直接輸出簡報內容，不要加開場白或結尾說明。`);
+
+  return {text: parts.join("\n\n"), pages, n: pts.length};
+}
+
+function refresh(){
+  const r = build();
+  if(!r.n){
+    $("result").value = "";
+    $("result").placeholder = "請先在左邊輸入至少一個語法點，提示詞會顯示在這裡。";
+    $("meta").textContent = "";
+    return;
+  }
+  $("result").value = r.text;
+  $("meta").textContent = `${r.n} 個語法點・預估 ${r.pages} 頁・${r.text.length} 字`;
+}
+$("form").addEventListener("input", refresh);
+$("form").addEventListener("change", refresh);
+
+function say(t, err){
+  const m = $("msg"); m.textContent = t; m.className = "msg" + (err ? " err" : "");
+  clearTimeout(say.t); say.t = setTimeout(() => m.textContent = "", 3500);
+}
+
+$("sampleBtn").addEventListener("click", () => {
+  $("topic").value = SAMPLE.topic;
+  $("points").value = SAMPLE.points;
+  $("given").value = SAMPLE.given;
+  $("errors").value = SAMPLE.errors;
+  $("level").value = "進階級（B1）";
+  refresh();
+});
+
+$("copyBtn").addEventListener("click", async () => {
+  const t = $("result").value;
+  if(!t){ say("還沒有內容可以複製，請先輸入語法點。", true); return; }
+  try{
+    await navigator.clipboard.writeText(t);
+  }catch(e){
+    $("result").select();
+    document.execCommand("copy");
+  }
+  say("已複製，可以貼到 AI 簡報工具了。");
+});
+
+$("dlBtn").addEventListener("click", () => {
+  const t = $("result").value;
+  if(!t){ say("還沒有內容可以下載，請先輸入語法點。", true); return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([t], {type:"text/plain;charset=utf-8"}));
+  a.download = "語法點簡報提示詞.txt";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+if(HOME_URL){ const h = $("homeLink"); h.href = HOME_URL; h.hidden = false; }
+
+const btn = $("themeBtn");
+const mq = window.matchMedia("(prefers-color-scheme: dark)");
+const cur = () => document.documentElement.dataset.theme || (mq.matches ? "dark" : "light");
+const lab = () => btn.textContent = cur() === "dark" ? "切換淺色模式" : "切換深色模式";
+btn.addEventListener("click", () => { document.documentElement.dataset.theme = cur()==="dark" ? "light" : "dark"; lab(); });
+lab();
+refresh();
+</script>
+</body>
+</html>
